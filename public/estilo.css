@@ -1,0 +1,55 @@
+:root{--fondo:#f4f6f8;--panel:#fff;--tinta:#131a24;--suave:#566172;--linea:#d9dfe7;--azul:#1c3fd6;--azul-f:#e8ecfd;--oro:#ffc53d;--oro-t:#3a2900;--bien:#0b7a4b;--mal:#b3261e;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--fondo:#10161f;--panel:#19212d;--tinta:#edf1f6;--suave:#a3afbf;--linea:#2e3949;--azul:#8fa6ff;--azul-f:#222e4f;--bien:#5fd3a0;--mal:#ff938a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;font-variant-numeric:tabular-nums}
+header,main,footer{max-width:760px;margin:auto;padding:0 16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:16px;padding-bottom:12px}
+.marca{font-weight:800;font-size:1.2rem;letter-spacing:-.02em;white-space:nowrap}
+nav{display:flex;gap:4px}
+nav a{color:var(--suave);text-decoration:none;padding:8px 12px;border-radius:8px;font-weight:600;font-size:.95rem}
+nav a[aria-current]{background:var(--azul-f);color:var(--azul)}
+main{outline:0;min-height:70vh}
+h1{font-size:1.7rem;line-height:1.2;letter-spacing:-.02em;margin:20px 0 6px;text-wrap:balance}
+h2{font-size:1.1rem;margin:32px 0 10px}
+p{margin:0 0 12px;max-width:65ch}
+a{color:var(--azul)}
+.nota{color:var(--suave);font-size:.92rem}
+.aviso{border:1px solid var(--linea);background:var(--panel);border-radius:10px;padding:10px 14px;font-size:.92rem;margin:12px 0}
+.ficha{background:var(--panel);border:1px solid var(--linea);border-radius:14px;padding:16px;margin:0 0 14px}
+.ficha .donde{display:flex;justify-content:space-between;gap:12px;color:var(--suave);font-size:.88rem}
+.equipos{font-size:1.02rem;margin:4px 0 14px}
+.jugada{display:flex;justify-content:space-between;align-items:end;gap:16px}
+.jugada strong{display:block;font-size:1.35rem;line-height:1.2}
+.precio{text-align:right;white-space:nowrap}
+.precio b{display:block;font-size:2rem;line-height:1;letter-spacing:-.02em}
+.precio span{font-size:.88rem;color:var(--suave)}
+.nivel{display:inline-block;border-radius:6px;padding:2px 8px;font-size:.85rem;font-weight:700;background:var(--azul-f);color:var(--azul)}
+.nivel.error{background:var(--oro);color:var(--oro-t)}
+.razon{border-top:1px solid var(--linea);margin:14px 0 0;padding-top:12px;font-size:.95rem}.lista{margin-top:16px}.precio span{display:block}
+.datos{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;border-top:1px solid var(--linea);margin:16px 0 0;padding-top:12px}
+.datos dt,.cifras dt{color:var(--suave);font-size:.84rem}.datos dd,.cifras dd{margin:0;font-weight:700}
+details{margin-top:12px}summary{cursor:pointer;font-weight:600;color:var(--azul);padding:4px 0}
+.forma{display:flex;justify-content:space-between;gap:12px;font-size:.92rem;padding:3px 0}
+.G{color:var(--bien)}.P{color:var(--mal)}.E{color:var(--suave)}.forma b{margin-left:7px}
+.tabla{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.94rem}
+th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--linea)}th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--suave);font-size:.85rem}td.top{font-weight:800}
+.partido{border-bottom:1px solid var(--linea);margin:0}.partido>summary{display:flex;gap:12px;color:var(--tinta);padding:12px 0;font-weight:500;list-style:none}
+.partido>summary::-webkit-details-marker{display:none}.partido time{color:var(--suave);min-width:44px}.partido .n{flex:1}.partido .mas{color:var(--azul);font-weight:600;font-size:.9rem}
+.partido .dentro{padding:0 0 18px}
+input,select,button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--suave);border-radius:8px;padding:8px 10px;min-height:42px}
+input[type=number]{width:92px}
+:focus-visible{outline:3px solid var(--azul);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;border:0;padding:0;margin:0}.chips legend{padding:0;margin-bottom:8px;font-weight:600}
+.chips label{display:flex;align-items:center;gap:7px;border:1px solid var(--linea);background:var(--panel);border-radius:8px;padding:8px 12px;cursor:pointer}
+.chips label:has(:checked){border-color:var(--azul);background:var(--azul-f)}.chips input{min-height:0;accent-color:var(--azul);width:16px;height:16px;margin:0}
+.campo{display:flex;align-items:center;gap:10px;margin:14px 0}
+.probar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}.probar output{flex-basis:100%;font-weight:600;min-height:1.5em}
+.si{color:var(--bien)}.no{color:var(--mal)}
+.cifras{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}.cifras dd{font-size:1.5rem;letter-spacing:-.02em}
+footer{color:var(--suave);font-size:.85rem;border-top:1px solid var(--linea);margin-top:40px;padding-top:16px;padding-bottom:32px}
+@media(max-width:620px){
+ header{padding-bottom:4px}
+ nav{position:fixed;z-index:2;inset:auto 0 0;background:var(--panel);border-top:1px solid var(--linea);padding:6px 6px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;gap:0}
+ nav a{font-size:.86rem;padding:10px 8px}footer{padding-bottom:90px}h1{font-size:1.45rem}
+}
