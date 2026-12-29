@@ -1,8 +1,8 @@
 # Cuota Clara
 
-Pronósticos de tarjetas, córners, remates a puerta y goles en 12 ligas europeas, con la cuota mínima para jugarlos. También busca cuotas de Bet365 que paguen de más.
+Pronósticos de tarjetas, córners, goles y remates (de equipos y de jugadores) en 12 ligas europeas, con la cuota mínima para jugarlos. También busca cuotas de Bet365 que paguen de más.
 
-Todo se calcula solo con datos abiertos de football-data.co.uk y fixturedownload.com. No hace falta registrarse en nada.
+Todo se calcula solo con datos abiertos de football-data.co.uk, fixturedownload.com y [open-matchday](https://github.com/oladeeayo/open-matchday) (remates por jugador, uso no comercial). No hace falta registrarse en nada.
 
 ## Abrirla en este ordenador
 Doble clic en **Abrir app.bat**. Se abre en el navegador. Cierra la ventana negra para apagarla. Necesita Node 22 o superior.

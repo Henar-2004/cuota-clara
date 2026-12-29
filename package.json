@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node scripts/servidor.mjs",
     "actualizar": "node scripts/actualizar.mjs --forzar",
-    "backtest": "node scripts/backtest.mjs && node scripts/backtest-pronosticos.mjs",
+    "backtest": "node scripts/backtest.mjs && node scripts/backtest-pronosticos.mjs && node scripts/backtest-jugadores.mjs",
     "test": "node --test tests/*.test.mjs"
   }
 }

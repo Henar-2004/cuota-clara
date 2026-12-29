@@ -22,7 +22,7 @@ const NOMBRE = { Espanol: 'Espanyol', 'Ath Madrid': 'Atlético', 'Ath Bilbao': '
   Alaves: 'Alavés', Malaga: 'Málaga', Leganes: 'Leganés', Cadiz: 'Cádiz', 'Man United': 'Manchester United', 'Man City': 'Manchester City', "Nott'm Forest": 'Nottingham Forest', 'Paris SG': 'PSG', 'Ein Frankfurt': 'Eintracht', "M'gladbach": 'Gladbach',
   'FC Koln': 'Colonia', 'Bayern Munich': 'Bayern', 'Sp Lisbon': 'Sporting CP', 'Sp Braga': 'Braga', Guimaraes: 'Vitória Guimarães', Goztep: 'Göztepe', Buyuksehyr: 'Basaksehir', 'For Sittard': 'Fortuna Sittard', Nijmegen: 'NEC' };
 
-let D, H = [], F, A = [], P, casas, bote = guardado('bote', 100), liga = '';
+let D, H = [], F, A = [], P, J, casas, bote = guardado('bote', 100), liga = '';
 const futuros = () => D.partidos.filter((p) => Date.parse(p.fecha) > Date.now());
 const todasCasas = () => [...new Set([...D.casasES, ...D.partidos.flatMap((p) => Object.keys(p.casas))])];
 
@@ -91,10 +91,10 @@ function vHistorial() {
 function vAyuda() {
   const fila = (n, x) => `<tr><td>${n}</td><td>${x.n.toLocaleString('es-ES')}</td><td class="top">${pct(x.roi)}</td><td>± ${num(x.error * 100)}</td></tr>`;
   return `<h1>Cómo salen los pronósticos</h1>
-  <p>La app mira cuántas tarjetas, córners, remates a puerta y goles hace y recibe cada equipo, dando más peso a lo reciente. Con eso calcula qué probabilidad tiene cada apuesta y la <b>cuota mínima</b>: si Bet365 paga menos, no compensa aunque el pronóstico sea bueno.</p>
+  <p>La app mira cuántas tarjetas, córners, remates a puerta y goles hace y recibe cada equipo, dando más peso a lo reciente. Con los jugadores mira cuánto rematan cuando son titulares y cuánto deja rematar el rival. Con eso calcula qué probabilidad tiene cada apuesta y la <b>cuota mínima</b>: si Bet365 paga menos, no compensa aunque el pronóstico sea bueno.</p>
   <p>No sabe de lesiones, rotaciones ni alineaciones, y el árbitro solo lo conoce en Inglaterra y Escocia. Échale un ojo a eso antes de apostar.</p>
   ${P ? `<h2>¿Acierta? Prueba con ${P.partidos.toLocaleString('es-ES')} partidos</h2><p>Pronosticando cada partido solo con datos anteriores, en las temporadas más recientes:</p>
-  <div class="tabla"><table><thead><tr><th>Mercado</th><th>Pronósticos</th><th>Prometía</th><th>Acertó</th></tr></thead><tbody>${Object.entries(P.porMercado).map(([k, x]) => `<tr><td>${MERC[k]}</td><td>${x.n.toLocaleString('es-ES')}</td><td>${num(x.dicho * 100, 0)} %</td><td class="top">${num(x.real * 100, 0)} %</td></tr>`).join('')}</tbody></table></div>
+  <div class="tabla"><table><thead><tr><th>Mercado</th><th>Pronósticos</th><th>Prometía</th><th>Acertó</th></tr></thead><tbody>${Object.entries({ ...P.porMercado, ...J?.porMercado }).map(([k, x]) => `<tr><td>${MERC[k]}</td><td>${x.n.toLocaleString('es-ES')}</td><td>${num(x.dicho * 100, 0)} %</td><td class="top">${num(x.real * 100, 0)} %</td></tr>`).join('')}</tbody></table></div>
   <p style="margin-top:12px">Esto demuestra que los porcentajes son fiables, no que se gane dinero: no hay cuotas antiguas de estos mercados para comprobarlo. Las casas también tienen estos datos, así que muchas veces la cuota no llegará a la mínima.</p>` : ''}
   <h2>Cómo encuentra cuotas que pagan de más</h2>
   <p>Cada cuota esconde una probabilidad. Si algo pasa la mitad de las veces, lo justo es pagar 2,00. Si una casa paga 2,10, a la larga te está dando ventaja.</p>
@@ -110,18 +110,19 @@ function vAyuda() {
   <h2>Consejos</h2>
   <p>Compara siempre en varias casas. Apuesta poco y parecido cada vez, sin subir para recuperar. Evita las combinadas, porque multiplican la comisión de la casa. Y ten en cuenta que las casas suelen limitar a quien gana con este método.</p>
   <h2>Ligas</h2><p>${Object.values(D.ligas).map((l) => `${esc(l.nombre)} (${esc(l.pais)})`).join(', ')}.</p>
-  <p class="nota">Datos: <a href="https://www.football-data.co.uk" rel="noopener">football-data.co.uk</a>${D.directo ? ' y <a href="https://the-odds-api.com" rel="noopener">The Odds API</a>' : ''}.</p>`;
+  <p class="nota">Datos: <a href="https://www.football-data.co.uk" rel="noopener">football-data.co.uk</a>, <a href="https://fixturedownload.com" rel="noopener">fixturedownload.com</a> y <a href="https://github.com/oladeeayo/open-matchday" rel="noopener">open-matchday</a>${D.directo ? ' y <a href="https://the-odds-api.com" rel="noopener">The Odds API</a>' : ''}.</p>`;
 }
 
 // --- Pronósticos ---
-const MERC = { am: 'Tarjetas amarillas', co: 'Córners', tp: 'Remates a puerta', go: 'Goles' };
-const UNID = { am: ['amarilla', 'amarillas'], co: ['córner', 'córners'], tp: ['remate a puerta', 'remates a puerta'], go: ['gol', 'goles'] };
+const MERC = { re: 'Remates de jugador', rp: 'Remates a puerta de jugador', am: 'Tarjetas amarillas', co: 'Córners', tp: 'Remates a puerta', go: 'Goles' };
+const UNID = { re: ['remate', 'remates'], rp: ['remate a puerta', 'remates a puerta'], am: ['amarilla', 'amarillas'], co: ['córner', 'córners'], tp: ['remate a puerta', 'remates a puerta'], go: ['gol', 'goles'] };
 let ligaP = '';
 const equipoDe = (p, lado) => (lado === null ? 'en el partido' : lado ? p.visitante : p.local);
-const apuesta = (p, l) => `${l.lado === null ? '' : equipoDe(p, l.lado) + ': '}${l.mas ? 'más' : 'menos'} de ${num(l.linea, 1)} ${l.linea === 0.5 ? UNID[l.k][0] : UNID[l.k][1]}${l.lado === null ? ' en el partido' : ''}`;
+const apuesta = (p, l) => l.jugador ? `${l.jugador}: ${Math.ceil(l.linea)}${l.linea > 0.5 ? ' o más' : ''} ${l.linea > 0.5 ? UNID[l.k][1] : UNID[l.k][0] + ' o más'}` : `${l.lado === null ? '' : equipoDe(p, l.lado) + ': '}${l.mas ? 'más' : 'menos'} de ${num(l.linea, 1)} ${l.linea === 0.5 ? UNID[l.k][0] : UNID[l.k][1]}${l.lado === null ? ' en el partido' : ''}`;
 const mayus = (s) => s[0].toUpperCase() + s.slice(1);
 const VERBO = { am: ['ve', 'provoca al rival'], co: ['saca', 'concede'], tp: ['hace', 'recibe'], go: ['marca', 'encaja'] };
 function porque(p, l) {
+  if (l.jugador) return `Hace ${num(l.media, 1)} ${UNID[l.k][1]} de media en sus ${l.n} partidos de titular. ${l.rival === null ? '' : `${equipoDe(p, 1 - l.lado)} recibe ${num(l.rival, 1)} por partido (lo normal en la liga son ${num(l.normal, 1)}).`}`;
   const m = p.medias[l.k], v = VERBO[l.k], u = UNID[l.k][1];
   if (l.lado === null) return `En los partidos de ${p.local} se ven ${num(m[0] + m[1], 1)} ${u} de media, y en los de ${p.visitante}, ${num(m[2] + m[3], 1)}. Lo normal en la liga son ${num(p.liga_media[l.k][0] + p.liga_media[l.k][1], 1)}.`;
   const [yo, rival, a, b] = l.lado ? [p.visitante, p.local, m[2], m[1]] : [p.local, p.visitante, m[0], m[3]];
@@ -141,15 +142,17 @@ function vPronosticos() {
   // Una por partido y como mucho 3 del mismo mercado, para que haya variedad.
   const cuenta = {}, top = v.filter((p) => p.destacadas.length).map((p) => [p, [...p.destacadas]]).sort((a, b) => b[1][0].p - b[1][0].base - (a[1][0].p - a[1][0].base))
     .map(([p, ds]) => { const l = ds.find((x) => (cuenta[x.k] ?? 0) < 3); if (l) cuenta[l.k] = (cuenta[l.k] ?? 0) + 1; return l && [p, l]; }).filter(Boolean).slice(0, 8).sort((a, b) => a[0].fecha.localeCompare(b[0].fecha));
+  const jug = v.filter((p) => p.jugadores?.length).map((p) => [p, p.jugadores[0]]).sort((a, b) => b[1].p - b[1].base - (a[1].p - a[1].base)).slice(0, 6).sort((a, b) => a[0].fecha.localeCompare(b[0].fecha));
   let ult = '';
   return `<h1>${top.length ? 'Los pronósticos más claros' : 'No hay pronósticos ahora mismo'}</h1>
   <p>${top.length ? 'Busca la apuesta en Bet365. Si paga la cuota indicada o más, compensa. Si paga menos, déjala pasar.' : 'Aparecen unos días antes de cada jornada. Vuelve más tarde.'}</p>
   ${ligas.length > 1 ? `<label>Liga <select id="ligaP"><option value="">Todas</option>${ligas.map((l) => `<option value="${l}" ${l === ligaP ? 'selected' : ''}>${esc(D.ligas[l].nombre)} (${esc(D.ligas[l].pais)})</option>`).join('')}</select></label>` : ''}
   <div class="lista">${top.map(([p, l]) => fichaP(p, l)).join('')}</div>
+  ${jug.length ? `<h2>Remates de jugadores</h2><p>Solo valen si el jugador sale de titular. Espera a la alineación, que se publica una hora antes.</p>${jug.map(([p, l]) => fichaP(p, l)).join('')}` : ''}
   ${v.length ? '<h2>Partido a partido</h2>' : ''}
   ${v.map((p) => { const d = dia(p.fecha), cab = d !== ult ? `<h2>${mayus(d)}</h2>` : ''; ult = d;
-    return `${cab}<details class="partido"><summary><time>${hora(p.fecha)}</time><span class="n">${esc(p.local)} – ${esc(p.visitante)}<br><span class="nota">${esc(D.ligas[p.liga].nombre)}${p.arbitro ? `, árbitro: ${esc(p.arbitro)}` : ''}</span></span><span class="mas">Ver apuestas</span></summary><div class="dentro tabla"><table><thead><tr><th>Apuesta</th><th>Probabilidad</th><th>Juega desde</th></tr></thead><tbody>${p.lineas.map((l) => `<tr><td>${p.destacadas.some((x) => x.k === l.k && x.lado === l.lado && x.linea === l.linea) ? '<b>★ </b>' : ''}${esc(mayus(apuesta(p, l)))}</td><td>${num(l.p * 100, 0)} %</td><td class="top">${num(l.min)}</td></tr>`).join('')}</tbody></table><p class="nota">★ Se sale de lo normal en la liga.</p></div></details>`; }).join('')}
-  <h2>Remates de un jugador</h2>
+    return `${cab}<details class="partido"><summary><time>${hora(p.fecha)}</time><span class="n">${esc(p.local)} – ${esc(p.visitante)}<br><span class="nota">${esc(D.ligas[p.liga].nombre)}${p.arbitro ? `, árbitro: ${esc(p.arbitro)}` : ''}</span></span><span class="mas">Ver apuestas</span></summary><div class="dentro tabla">${p.jugadores?.length ? `<table><thead><tr><th>Jugador, si es titular</th><th>Probabilidad</th><th>Juega desde</th></tr></thead><tbody>${p.jugadores.map((l) => `<tr><td>${esc(apuesta(p, l))}<br><span class="nota">${esc(equipoDe(p, l.lado))}, media ${num(l.media, 1)}</span></td><td>${num(l.p * 100, 0)} %</td><td class="top">${num(l.min)}</td></tr>`).join('')}</tbody></table>` : ''}<table><thead><tr><th>Apuesta</th><th>Probabilidad</th><th>Juega desde</th></tr></thead><tbody>${p.lineas.map((l) => `<tr><td>${p.destacadas.some((x) => x.k === l.k && x.lado === l.lado && x.linea === l.linea) ? '<b>★ </b>' : ''}${esc(mayus(apuesta(p, l)))}</td><td>${num(l.p * 100, 0)} %</td><td class="top">${num(l.min)}</td></tr>`).join('')}</tbody></table><p class="nota">★ Se sale de lo normal en la liga.</p></div></details>`; }).join('')}
+  <h2>¿Buscas otro jugador?</h2>
   <p>Mira en las estadísticas de Bet365 cuántos remates hace de media el jugador cuando es titular y te digo desde qué cuota compensa. Sirve igual para remates totales o a puerta.</p>
   <form class="probar" id="jugador"><label>Media por partido <input name="media" type="number" min="0.1" max="10" step="0.1" inputmode="decimal"></label><label>Apuesta <select name="n">${[1, 2, 3, 4, 5].map((n) => `<option value="${n}">${n} o más</option>`).join('')}</select></label><output aria-live="polite"></output></form>`;
 }
@@ -162,10 +165,10 @@ function calcularJugador() {
   out.textContent = prob < 0.05 ? 'Demasiado difícil: menos de un 5 % de opciones.' : `Probabilidad aproximada: ${num(prob * 100, 0)} %. Juega solo si paga ${num(techo(1.1 / prob))} o más y es titular.`;
 }
 function vAciertos() {
-  const c = A.filter((x) => x.ok !== undefined), n = c.filter((x) => x.ok).length;
+  const c = A.filter((x) => x.ok === true || x.ok === false), n = c.filter((x) => x.ok).length;
   return `<h1>Historial</h1><p>Aquí quedan apuntados todos los pronósticos destacados, acierten o fallen.</p>
   ${c.length ? `<dl class="cifras"><div><dt>Terminados</dt><dd>${c.length}</dd></div><div><dt>Prometía</dt><dd>${num((c.reduce((s, x) => s + x.p, 0) / c.length) * 100, 0)} %</dd></div><div><dt>Acertó</dt><dd>${num((n / c.length) * 100, 0)} %</dd></div></dl>` : ''}
-  ${A.length ? `<div class="tabla"><table><thead><tr><th>Pronóstico</th><th>Mínima</th><th>Resultado</th></tr></thead><tbody>${[...A].sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 100).map((x) => `<tr><td>${esc(mayus(apuesta(x, x)))}<br><span class="nota">${esc(x.local)} – ${esc(x.visitante)}, ${new Date(x.fecha).toLocaleDateString('es-ES')}</span></td><td>${num(x.min)}</td><td>${x.ok === undefined ? 'Pendiente' : `<b class="${x.ok ? 'si' : 'no'}">${x.ok ? 'Acertado' : 'Fallado'}</b><br><span class="nota">Hubo ${x.real}</span>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="aviso">Aún no hay ninguno.</p>'}`;
+  ${A.length ? `<div class="tabla"><table><thead><tr><th>Pronóstico</th><th>Mínima</th><th>Resultado</th></tr></thead><tbody>${[...A].sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 100).map((x) => `<tr><td>${esc(mayus(apuesta(x, x)))}<br><span class="nota">${esc(x.local)} – ${esc(x.visitante)}, ${new Date(x.fecha).toLocaleDateString('es-ES')}</span></td><td>${num(x.min)}</td><td>${x.ok === undefined ? 'Pendiente' : x.ok === null ? 'No fue titular' : `<b class="${x.ok ? 'si' : 'no'}">${x.ok ? 'Acertado' : 'Fallado'}</b><br><span class="nota">Hubo ${x.real}</span>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="aviso">Aún no hay ninguno.</p>'}`;
 }
 
 const VISTAS = { hoy: vPronosticos, cuotas: vCuotas, partidos: vPartidos, historial: vHistorial, ayuda: vAyuda };
@@ -204,7 +207,7 @@ vista.addEventListener('input', (e) => {
 
 async function cargar() {
   const j = (u) => fetch(u, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(u); return r.json(); });
-  [D, H, F, A, P] = await Promise.all([j('datos.json'), j('historial.json').catch(() => []), j('fiabilidad.json').catch(() => null), j('aciertos.json').catch(() => []), j('fiabilidad-pronosticos.json').catch(() => null)]);
+  [D, H, F, A, P, J] = await Promise.all([j('datos.json'), j('historial.json').catch(() => []), j('fiabilidad.json').catch(() => null), j('aciertos.json').catch(() => []), j('fiabilidad-pronosticos.json').catch(() => null), j('fiabilidad-jugadores.json').catch(() => null)]);
   for (const x of [...D.pronosticos, ...D.partidos, ...A, ...H]) { x.local = NOMBRE[x.local] ?? x.local; x.visitante = NOMBRE[x.visitante] ?? x.visitante; }
   casas = guardado('casas', D.casasES);
   pintar();

@@ -60,7 +60,7 @@ export function comprobar(lista, pronosticos, jugados, ahora = Date.now()) {
     for (const d of p.destacadas) lista.push({ id, liga: p.liga, fecha: p.fecha, local: p.local, visitante: p.visitante, ...d });
   }
   for (const x of lista) {
-    if (x.ok !== undefined || Date.parse(x.fecha) + 2 * 3600e3 > ahora) continue;
+    if (x.jid || x.ok !== undefined || Date.parse(x.fecha) + 2 * 3600e3 > ahora) continue;
     const j = jugados.find((r) => r.liga === x.liga && r.local === x.local && r.visitante === x.visitante && Math.abs(Date.parse(r.fecha) - Date.parse(x.fecha)) < 45 * 864e5);
     if (!j) continue;
     x.ok = acierta(x, j.v); x.real = x.lado === null ? j.v[x.k][0] + j.v[x.k][1] : j.v[x.k][x.lado];

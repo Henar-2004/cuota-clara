@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { LIGAS, CASAS_CSV, CASAS_ES, csv, trio, descargar, temporada, fechaUTC, leerJSON, buscarPartido, parecido } from './comun.mjs';
 import { pronosticar, leerCalendario, comprobar } from './pronosticos.mjs';
+import { leerJugadores, anadirJugadores, comprobarJugadores } from './jugadores.mjs';
 import { filaAPartido } from './modelo.mjs';
 import { probPrudente, probabilidades, oportunidad, ventaja } from '../public/motor.js';
 
@@ -102,7 +103,7 @@ export async function actualizar({ forzar = false } = {}) {
   const avisos = [];
   const ids = Object.keys(LIGAS), bajar = (n) => Promise.all(ids.map((l) => descargar(`${FD}/mmz4281/${temporada(new Date(), n)}/${l}.csv`)
     .catch(() => { avisos.push(`${LIGAS[l].nombre}: no se pudieron leer los resultados.`); return null; })));
-  const [fx, temporadas, pasada, calendario] = await Promise.all([descargar(`${FD}/fixtures.csv`), bajar(0), bajar(1), leerCalendario(avisos)]);
+  const [fx, temporadas, pasada, calendario, porJugador] = await Promise.all([descargar(`${FD}/fixtures.csv`), bajar(0), bajar(1), leerCalendario(avisos), leerJugadores(avisos)]);
   const res = temporadas.flatMap((t) => (t ? csv(t) : [])).filter((r) => LIGAS[r.Div] && /^\d+$/.test(r.FTHG) && /^\d+$/.test(r.FTAG)).map((r) => ({
     liga: r.Div, fecha: fechaUTC(r.Date, r.Time), local: r.HomeTeam, visitante: r.AwayTeam, gl: +r.FTHG, gv: +r.FTAG,
     cierre: probabilidades(trio(r, 'BFEC') ?? trio(r, 'AvgC')),
@@ -133,7 +134,9 @@ export async function actualizar({ forzar = false } = {}) {
   const jugados = filas.map((r) => filaAPartido(r, fechaUTC(r.Date, r.Time))).filter(Boolean);
   const agenda = csv(fx ?? '').filter((r) => LIGAS[r.Div]).map((r) => ({ liga: r.Div, fecha: fechaUTC(r.Date, r.Time), local: r.HomeTeam, visitante: r.AwayTeam, arbitro: r.Referee?.trim() || null }));
   const pronosticos = pronosticar(jugados, res, calendario, agenda, ahora);
-  await guardar(ACIERTOS, comprobar(await leerJSON(ACIERTOS, []), pronosticos, jugados, ahora));
+  const titulares = anadirJugadores(pronosticos, porJugador, res);
+  const aciertos = comprobar(await leerJSON(ACIERTOS, []), pronosticos, jugados, ahora);
+  await guardar(ACIERTOS, comprobarJugadores(aciertos, pronosticos, titulares, ahora));
 
   const datos = { pronosticos, actualizado: new Date(ahora).toISOString(), directo: Object.keys(api).length > 0, avisos,
     ligas: Object.fromEntries(Object.entries(LIGAS).map(([k, l]) => [k, { nombre: l.nombre, pais: l.pais }])), casasES: CASAS_ES, partidos };
