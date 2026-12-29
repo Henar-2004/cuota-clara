@@ -2,7 +2,8 @@ import { writeFile, rename } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { LIGAS, CASAS_CSV, CASAS_ES, csv, trio, descargar, temporada, fechaUTC, leerJSON, buscarPartido, parecido } from './comun.mjs';
-import { pronosticar, leerCalendario, comprobar } from './pronosticos.mjs';
+import { pronosticar, leerCalendario, comprobar, traducir } from './pronosticos.mjs';
+import { descargarCuotas, leerCuotas } from './cuotas.mjs';
 import { leerJugadores, anadirJugadores, comprobarJugadores } from './jugadores.mjs';
 import { filaAPartido } from './modelo.mjs';
 import { probPrudente, probabilidades, oportunidad, ventaja } from '../public/motor.js';
@@ -87,8 +88,9 @@ export function liquidar(historial, res, ahora = Date.now()) {
     const r = buscarPartido(h, res);
     if (!r) continue;
     h.marcador = `${r.gl}-${r.gv}`;
-    h.resultado = (r.gl > r.gv ? 0 : r.gl === r.gv ? 1 : 2) === h.i ? 'ganada' : 'perdida';
-    if (r.cierre) h.vsCierre = ventaja(r.cierre[h.i], h.cuota);
+    const x = h.extra, gana = !x ? (r.gl > r.gv ? 0 : r.gl === r.gv ? 1 : 2) === h.i : (x.t === 'ou' ? r.gl + r.gv > x.linea : r.gl > 0 && r.gv > 0) === x.si;
+    h.resultado = gana ? 'ganada' : 'perdida';
+    if (r.cierre && !x) h.vsCierre = ventaja(r.cierre[h.i], h.cuota);
   }
   return historial;
 }
@@ -103,20 +105,22 @@ export async function actualizar({ forzar = false } = {}) {
   const avisos = [];
   const ids = Object.keys(LIGAS), bajar = (n) => Promise.all(ids.map((l) => descargar(`${FD}/mmz4281/${temporada(new Date(), n)}/${l}.csv`)
     .catch(() => { avisos.push(`${LIGAS[l].nombre}: no se pudieron leer los resultados.`); return null; })));
-  const [fx, temporadas, pasada, calendario, porJugador] = await Promise.all([descargar(`${FD}/fixtures.csv`), bajar(0), bajar(1), leerCalendario(avisos), leerJugadores(avisos)]);
+  const [fx, temporadas, pasada, calendario, porJugador, hoy] = await Promise.all([descargar(`${FD}/fixtures.csv`), bajar(0), bajar(1), leerCalendario(avisos), leerJugadores(avisos), descargarCuotas(avisos)]);
   const res = temporadas.flatMap((t) => (t ? csv(t) : [])).filter((r) => LIGAS[r.Div] && /^\d+$/.test(r.FTHG) && /^\d+$/.test(r.FTAG)).map((r) => ({
     liga: r.Div, fecha: fechaUTC(r.Date, r.Time), local: r.HomeTeam, visitante: r.AwayTeam, gl: +r.FTHG, gv: +r.FTAG,
     cierre: probabilidades(trio(r, 'BFEC') ?? trio(r, 'AvgC')),
   }));
 
-  const api = clave ? await leerAPI(clave, avisos) : {};
   const ahora = Date.now();
+  const tr = traducir([...calendario, ...Object.entries(porJugador).flatMap(([liga, ps]) => ps.map((p) => ({ liga, fecha: `${p.fecha}T17:00:00.000Z`, local: p.eq[0], visitante: p.eq[1], gl: p.goles[0], gv: p.goles[1] })))], res);
+  const api = clave ? await leerAPI(clave, avisos) : {}, diarias = {};
+  for (const [l, [f, m]] of Object.entries(hoy)) { const p = leerCuotas(l, f, m, tr, ahora); if (p.length && !api[l]) diarias[l] = p; }
   // Cada liga sale de UNA fuente: mezclar cuotas de horas distintas crearía chollos falsos.
-  const partidos = [...desdeCSV(csv(fx ?? '')).filter((p) => !api[p.liga]), ...Object.values(api).flat()]
+  const partidos = [...desdeCSV(csv(fx ?? '')).filter((p) => !api[p.liga] && !diarias[p.liga]), ...Object.values(api).flat(), ...Object.values(diarias).flat()]
     .filter((p) => Date.parse(p.fecha) > ahora).sort((a, b) => a.fecha.localeCompare(b.fecha));
   for (const p of partidos) {
     p.id = [p.fecha.slice(0, 10), p.liga, p.local, p.visitante].join('|');
-    p.fuente = api[p.liga] ? 'api' : 'csv';
+    p.fuente = api[p.liga] ? 'api' : diarias[p.liga] ? 'diaria' : 'csv';
     p.prob = p.prob.map((x) => +x.toFixed(5));
     p.forma = [forma(p.local, p.liga, res, p.fecha), forma(p.visitante, p.liga, res, p.fecha)];
   }
@@ -125,7 +129,7 @@ export async function actualizar({ forzar = false } = {}) {
   for (const p of partidos) {
     const o = oportunidad(p, CASAS_ES);
     if (o && !historial.some((h) => h.id === p.id || (h.liga === p.liga && buscarPartido(h, [p])))) {
-      historial.push({ id: p.id, liga: p.liga, fecha: p.fecha, local: p.local, visitante: p.visitante, i: o.i, cuota: o.cuota, casa: o.casa, v: +o.v.toFixed(4), nivel: o.nivel, visto: new Date(ahora).toISOString() });
+      historial.push({ id: p.id, liga: p.liga, fecha: p.fecha, local: p.local, visitante: p.visitante, i: o.i, ...(o.i > 2 ? { extra: (({ t, linea, si }) => ({ t, linea, si }))(p.extras[o.i - 3]) } : {}), cuota: o.cuota, casa: o.casa, v: +o.v.toFixed(4), nivel: o.nivel, visto: new Date(ahora).toISOString() });
     }
   }
   liquidar(historial, res, ahora);

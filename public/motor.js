@@ -7,7 +7,7 @@ export const REGLAS = {
   error: 0.03,
 };
 
-const valida = (o) => Array.isArray(o) && o.length === 3 && o.every((x) => Number.isFinite(x) && x > 1);
+const valida = (o) => Array.isArray(o) && o.length >= 2 && o.every((x) => Number.isFinite(x) && x > 1);
 
 // Quita el margen de la casa (método de la potencia: corrige el sesgo favorito/sorpresa).
 export function probabilidades(cuotas) {
@@ -38,18 +38,20 @@ export function nivel(v, cuota) {
 // Un cuarto de Kelly con tope del 2 % del presupuesto.
 export const stake = (v, cuota) => (v > 0 ? Math.min(0.02, v / (cuota - 1) / 4) : 0);
 
+export const resultados = (p) => [...p.prob.map((prob, i) => ({ prob, precio: (c) => p.casas[c]?.[i] ?? 0 })), ...(p.extras ?? []).map((x) => ({ prob: x.prob, precio: (c) => x.casas[c] ?? 0 }))];
+export const minima = (p, i) => (1 + (p.margen ?? 0)) / resultados(p)[i].prob;
+
 // Mejor precio por resultado entre las casas elegidas. Como máximo una apuesta por partido.
 export function mejores(partido, casas) {
   const p = partido.prob;
   if (!p) return [];
-  return [0, 1, 2].map((i) => {
+  // 0, 1 y 2 son local, empate y visitante; del 3 en adelante, los mercados extra (goles y ambos marcan).
+  return resultados(partido).map(({ prob, precio }, i) => {
     let cuota = 0, casa = null;
-    for (const [c, o] of Object.entries(partido.casas)) {
-      if (casas.includes(c) && o[i] > cuota) { cuota = o[i]; casa = c; }
-    }
+    for (const c of casas) { const o = precio(c); if (o > cuota) { cuota = o; casa = c; } }
     if (!casa) return null;
-    const v = ventaja(p[i], cuota);
-    return { i, cuota, casa, prob: p[i], minima: 1 / p[i], v, nivel: nivel(v, cuota), stake: stake(v, cuota) };
+    const v = ventaja(prob, cuota);
+    return { i, cuota, casa, prob, minima: minima(partido, i), v, nivel: v >= (partido.margen ?? 0) ? nivel(v, cuota) : null, stake: stake(v, cuota) };
   }).filter(Boolean);
 }
 

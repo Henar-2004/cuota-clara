@@ -1,4 +1,4 @@
-import { mejores, oportunidad, ventaja, REGLAS } from './motor.js';
+import { mejores, oportunidad, ventaja, minima, resultados, REGLAS } from './motor.js';
 
 const vista = document.getElementById('vista');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -12,7 +12,8 @@ const dia = (f) => {
   if (d.toDateString() === m.toDateString()) return 'Mañana';
   return d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
 };
-const jugada = (p, i) => (i === 1 ? 'Empate' : `Gana ${i ? p.visitante : p.local}`);
+const textoExtra = (x) => (x.t === 'ou' ? `${x.si ? 'Más' : 'Menos'} de ${num(x.linea, 1)} goles` : x.si ? 'Marcan los dos equipos' : 'No marcan los dos equipos');
+const jugada = (p, i) => (i > 2 ? textoExtra(p.extra ?? p.extras[i - 3]) : i === 1 ? 'Empate' : `Gana ${i ? p.visitante : p.local}`);
 const NIVEL = { error: 'Posible error de cuota', buena: 'Buena cuota', ligera: 'Ventaja pequeña' };
 
 const guardado = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -35,6 +36,7 @@ function tarjeta(p, o) {
     <div class="equipos">${esc(p.local)} – ${esc(p.visitante)}</div>
     <div class="jugada"><div><span class="nivel ${o.nivel}">${NIVEL[o.nivel]}</span><strong>${esc(jugada(p, o.i))}</strong></div>
       <div class="precio"><b>${num(o.cuota)}</b><span>en ${esc(o.casa)}</span></div></div>
+    ${o.nivel === 'error' ? '<p class="razon"><b>Ojo:</b> cuando una casa se separa tanto de las demás, a veces es porque sabe algo antes (una lesión, rotaciones). Mira las noticias del partido y, si juegas, pon poco.</p>' : ''}
     <dl class="datos"><div><dt>No juegues por debajo de</dt><dd>${num(techo(o.minima))}</dd></div>
       <div><dt>Probabilidad</dt><dd>${num(o.prob * 100, 0)} %</dd></div>
       <div><dt>Apuesta prudente</dt><dd>${euros < 0.5 ? 'Menos de 0,50 €' : num(euros) + ' €'}</dd></div></dl>
@@ -47,7 +49,7 @@ function tarjeta(p, o) {
 function vCuotas() {
   const todos = futuros(), f = todos.filter((p) => casas.some((c) => p.casas[c])), sin = todos.length - f.length;
   const ops = f.map((p) => [p, oportunidad(p, casas)]).filter((x) => x[1]).sort((a, b) => b[1].v - a[1].v);
-  const cerca = f.map((p) => [p, mejores(p, casas).filter((m) => m.v <= 0 && m.v > -0.03 && m.cuota <= REGLAS.cuotaMaxima).sort((a, b) => b.v - a.v)[0]]).filter((x) => x[1]).sort((a, b) => b[1].v - a[1].v).slice(0, 5);
+  const cerca = f.map((p) => [p, mejores(p, casas).filter((m) => !m.nivel && m.v > -0.03 && m.v < REGLAS.error && m.cuota <= REGLAS.cuotaMaxima).sort((a, b) => b.v - a.v)[0]]).filter((x) => x[1]).sort((a, b) => b[1].v - a[1].v).slice(0, 5);
   const titulo = ops.length ? (ops.length === 1 ? '1 cuota que paga de más' : `${ops.length} cuotas que pagan de más`)
     : f.length ? 'Ahora mismo no hay ninguna cuota buena' : sin ? 'No tengo las cuotas de tus casas' : 'No hay partidos con cuotas todavía';
   const sub = ops.length ? 'Antes de apostar, comprueba que tu casa sigue pagando esa cuota.'
@@ -71,11 +73,11 @@ function vPartidos() {
   ${f.filter((p) => !liga || p.liga === liga).map((p) => {
     const d = dia(p.fecha), cab = d !== ult ? `<h2>${d[0].toUpperCase() + d.slice(1)}</h2>` : ''; ult = d;
     const max = [0, 1, 2].map((i) => Math.max(...Object.values(p.casas).map((o) => o[i])));
-    return `${cab}<details class="partido"><summary><time>${hora(p.fecha)}</time><span class="n">${esc(p.local)} – ${esc(p.visitante)}<br><span class="nota">${esc(D.ligas[p.liga].nombre)}</span></span><span class="mas">Ver cuotas</span></summary><div class="dentro">
+    return `${cab}<details class="partido"><summary><time>${hora(p.fecha)}</time><span class="n">${esc(p.local)} – ${esc(p.visitante)}<br><span class="nota">${esc(D.ligas[p.liga].nombre)}${p.fuente === 'csv' ? ', cuotas de hace días' : ''}</span></span><span class="mas">Ver cuotas</span></summary><div class="dentro">
       <div class="tabla"><table><thead><tr><th>Casa</th><th>${esc(p.local)}</th><th>Empate</th><th>${esc(p.visitante)}</th></tr></thead><tbody>
-      <tr><td><b>Cuota mínima</b></td>${p.prob.map((x) => `<td class="top">${num(techo(1 / x))}</td>`).join('')}</tr>
-      ${Object.entries(p.casas).map(([c, o]) => `<tr><td>${esc(c)}</td>${o.map((x, i) => `<td class="${x === max[i] ? 'top' : ''}">${num(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-      <form class="probar" data-id="${esc(p.id)}"><label>Mi casa paga <input name="cuota" type="number" min="1.01" step="0.01" inputmode="decimal"></label><label>por <select name="i">${[0, 1, 2].map((i) => `<option value="${i}">${esc(jugada(p, i))}</option>`).join('')}</select></label><output aria-live="polite"></output></form>
+      <tr><td><b>Cuota mínima</b></td>${p.prob.map((x, i) => `<td class="top">${num(techo(minima(p, i)))}</td>`).join('')}</tr>
+      ${Object.entries(p.casas).map(([c, o]) => `<tr><td>${esc(c)}</td>${o.map((x, i) => `<td class="${x === max[i] ? 'top' : ''}">${num(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>${p.extras?.length ? `<table><thead><tr><th>Goles</th><th>Bet365</th><th>Cuota mínima</th></tr></thead><tbody>${p.extras.map((x, i) => `<tr><td>${textoExtra(x)}</td><td>${num(x.casas.Bet365)}</td><td class="top">${num(techo(minima(p, i + 3)))}</td></tr>`).join('')}</tbody></table>` : ''}</div>
+      <form class="probar" data-id="${esc(p.id)}"><label>Mi casa paga <input name="cuota" type="number" min="1.01" step="0.01" inputmode="decimal"></label><label>por <select name="i">${resultados(p).map((_, i) => `<option value="${i}">${esc(jugada(p, i))}</option>`).join('')}</select></label><output aria-live="polite"></output></form>
       ${formaHTML(p)}</div></details>`;
   }).join('') || '<p>No hay partidos con cuotas todavía.</p>'}`;
 }
@@ -99,13 +101,14 @@ function vAyuda() {
   <h2>Cómo encuentra cuotas que pagan de más</h2>
   <p>Cada cuota esconde una probabilidad. Si algo pasa la mitad de las veces, lo justo es pagar 2,00. Si una casa paga 2,10, a la larga te está dando ventaja.</p>
   <p>Para saber lo justo, la app compara dos referencias: la media de las casas y un mercado experto (Betfair Exchange o Pinnacle), que es donde los precios suelen ser más finos. Les quita la comisión y se queda siempre con la más pesimista. Solo avisa si una casa paga más que eso.</p>
+  <p>Con las cuotas diarias de Bet365 no hay mercado experto. En ese caso se compara con otras casas y se exige al menos un 1 % de ventaja. Incluye ganador, más o menos goles y si marcan los dos equipos.</p>
   <h2>Qué significa cada etiqueta</h2>
-  <p><span class="nivel error">Posible error de cuota</span> Paga al menos un 3 % de más. Son raras y duran poco. Si la casa ve un error evidente, puede anular la apuesta.</p>
+  <p><span class="nivel error">Posible error de cuota</span> Paga al menos un 3 % de más. Son raras y duran poco. No te fíes a ciegas: en la prueba con datos pasados, las 38 veces que Bet365 pagó un 3 % más que el consenso de las casas salieron mal en conjunto. Si la casa ve un error evidente, puede anular la apuesta.</p>
   <p><span class="nivel">Buena cuota</span> Paga entre un 1 % y un 3 % de más.</p>
   <p><span class="nivel">Ventaja pequeña</span> Menos del 1 %. Se nota poco.</p>
   ${F ? `<h2>¿Funciona? Prueba con ${F.partidos.toLocaleString('es-ES')} partidos</h2>
   <p>He aplicado la misma regla a las últimas ${F.temporadas} temporadas de estas ligas:</p>
-  <div class="tabla"><table><thead><tr><th>Apostando</th><th>Apuestas</th><th>Ganancia media</th><th>Margen de error</th></tr></thead><tbody>${fila('Con la regla, en todas las casas', F.todas)}${fila('Con la regla, solo en Bet365', F.bet365)}${fila('A todo, sin regla, en Bet365', F.azar)}</tbody></table></div>
+  <div class="tabla"><table><thead><tr><th>Apostando</th><th>Apuestas</th><th>Ganancia media</th><th>Margen de error</th></tr></thead><tbody>${fila('Con la regla, en todas las casas', F.todas)}${fila('Con la regla, solo en Bet365', F.bet365)}${F.diaria ? fila('Con la regla de cuotas diarias, en Bet365', F.diaria) : ''}${fila('A todo, sin regla, en Bet365', F.azar)}</tbody></table></div>
   <p style="margin-top:12px">La regla evita casi toda la pérdida normal, pero la ganancia es pequeña y no está garantizada: el margen de error es grande. Puedes tener rachas malas de meses.</p>` : ''}
   <h2>Consejos</h2>
   <p>Compara siempre en varias casas. Apuesta poco y parecido cada vez, sin subir para recuperar. Evita las combinadas, porque multiplican la comisión de la casa. Y ten en cuenta que las casas suelen limitar a quien gana con este método.</p>
@@ -176,7 +179,8 @@ function pintar() {
   const k = VISTAS[location.hash.slice(1)] ? location.hash.slice(1) : 'hoy';
   document.querySelectorAll('nav a').forEach((a) => (a.hash === '#' + (k === 'partidos' ? 'cuotas' : k) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   const h = (Date.now() - Date.parse(D.actualizado)) / 3600e3;
-  const estado = `Revisado ${dia(D.actualizado).toLowerCase()} a las ${hora(D.actualizado)}.${D.directo || k === 'hoy' ? '' : ' La fuente gratuita puede traer cuotas de hace uno o varios días.'}`;
+  const cu = D.partidos.map((p) => p.recogida).filter(Boolean).sort()[0];
+  const estado = `Revisado ${dia(D.actualizado).toLowerCase()} a las ${hora(D.actualizado)}.${k === 'hoy' || !cu ? '' : ` Cuotas de Bet365 recogidas ${dia(cu).toLowerCase()} a las ${hora(cu)}: pueden haber cambiado.`}`;
   vista.innerHTML = (['hoy', 'cuotas', 'partidos'].includes(k) ? `${h > 30 ? '<p class="aviso"><b>Estos datos son antiguos.</b> No apuestes con ellos hasta que se actualicen.</p>' : ''}${D.avisos.map((a) => `<p class="aviso">${esc(a)}</p>`).join('')}` : '')
     + VISTAS[k]() + (['hoy', 'cuotas', 'partidos'].includes(k) ? `<p class="nota" style="margin-top:24px">${estado}</p>` : '');
 }
@@ -198,11 +202,11 @@ vista.addEventListener('input', (e) => {
   const f = e.target.closest('.probar'); if (!f) return;
   const p = D.partidos.find((x) => x.id === f.dataset.id), c = Number(f.cuota.value), out = f.querySelector('output');
   if (!(c > 1)) { out.textContent = ''; return; }
-  const prob = p.prob[f.i.value], v = ventaja(prob, c);
-  out.className = v > 0 && v <= REGLAS.ventajaSospechosa ? 'si' : 'no';
+  const i = Number(f.i.value), min = minima(p, i), v = ventaja(resultados(p)[i].prob, c), si = c >= min;
+  out.className = si && v <= REGLAS.ventajaSospechosa ? 'si' : 'no';
   out.textContent = v > REGLAS.ventajaSospechosa ? 'Demasiado buena para ser verdad. Revisa que sea el mismo partido y resultado.'
-    : v > 0 ? `Sí: paga un ${num(v * 100, 1)} % más de lo justo.${c > REGLAS.cuotaMaxima ? ' Ojo, es una cuota muy alta: se falla casi siempre.' : ''}`
-      : `No compensa. Necesitas al menos ${num(techo(1 / prob))}.`;
+    : si ? `Sí: paga un ${num(v * 100, 1)} % más de lo justo.${c > REGLAS.cuotaMaxima ? ' Ojo, es una cuota muy alta: se falla casi siempre.' : ''}`
+      : `No compensa. Necesitas al menos ${num(techo(min))}.`;
 });
 
 async function cargar() {
